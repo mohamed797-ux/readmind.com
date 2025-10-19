@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>📘 ReadMind - ذكاء يذاكر معاك</title>
+  <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5.0.0/dist/tesseract.min.js"></script>
+  <style>
+    body {
+      font-family: "Cairo", sans-serif;
+      background: linear-gradient(135deg, #0f2027, #203a43, #2c5364);
+      color: white;
+      text-align: center;
+      padding: 30px;
+    }
+    h1 { font-size: 2em; margin-bottom: 10px; }
+    textarea {
+      width: 80%;
+      height: 180px;
+      margin: 20px auto;
+      display: block;
+      border-radius: 10px;
+      border: none;
+      padding: 10px;
+      font-size: 1.1em;
+      direction: rtl;
+    }
+    button {
+      background: #00bcd4;
+      border: none;
+      padding: 10px 20px;
+      margin: 10px;
+      border-radius: 8px;
+      cursor: pointer;
+      font-size: 1em;
+      transition: 0.3s;
+    }
+    button:hover { background: #008ba3; }
+    #output {
+      background: rgba(255, 255, 255, 0.1);
+      padding: 15px;
+      border-radius: 10px;
+      margin-top: 20px;
+      white-space: pre-line;
+    }
+    select { padding: 5px; border-radius: 5px; margin: 10px; }
+  </style>
+</head>
+<body>
+  <h1>📘 ReadMind</h1>
+  <p>⚡ ذكاء يذاكر معاك — اقرأ، لخص، افهم</p>
+
+  <select id="langSelect">
+    <option value="ar">العربية</option>
+    <option value="en">English</option>
+  </select>
+
+  <textarea id="textInput" placeholder="اكتب النص هنا أو التقط صورة ليتم قراءتها..."></textarea>
+
+  <input type="file" id="fileInput" accept="image/*"><br />
+
+  <button onclick="readImage()">📸 قراءة من الصورة</button>
+  <button onclick="summarize()">🧠 تلخيص</button>
+  <button onclick="flashCards()">🗂️ فلاش كارد</button>
+  <button onclick="mindMap()">🕸️ خطة ذهنية</button>
+  <button onclick="speakText()">🔊 قراءة النص</button>
+
+  <div id="output"></div>
+
+  <script>
+    const textInput = document.getElementById("textInput");
+    const outputDiv = document.getElementById("output");
+    const langSelect = document.getElementById("langSelect");
+
+    // ✨ ضع هنا مفتاح OpenAI API الخاص بك
+    const OPENAI_API_KEY = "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";
+
+    // 🧩 OCR (قراءة النص من الصورة)
+    async function readImage() {
+      const file = document.getElementById("fileInput").files[0];
+      if (!file) return alert("اختر صورة أولاً!");
+      outputDiv.innerHTML = "⏳ جاري استخراج النص...";
+      const { data } = await Tesseract.recognize(file, "ara+eng");
+      textInput.value = data.text;
+      outputDiv.innerHTML = "✅ تم استخراج النص بنجاح!";
+    }
+
+    // 🔊 قراءة النص
+    function speakText() {
+      const text = textInput.value.trim();
+      if (!text) return alert("اكتب نصًا أولاً!");
+      const lang = langSelect.value === "ar" ? "ar-SA" : "en-US";
+      const utter = new SpeechSynthesisUtterance(text);
+      utter.lang = lang;
+      speechSynthesis.speak(utter);
+    }
+
+    // 💡 دالة الاتصال بـ OpenAI
+    async function askAI(prompt) {
+      try {
+        outputDiv.innerHTML = "🤖 جاري معالجة النص...";
+        const response = await fetch("https://api.openai.com/v1/chat/completions", {
+          method: "POST",
+          headers: {
+            "Authorization": `Bearer ${OPENAI_API_KEY}`,
+            "Content-Type": "application/json"
+          },
+          body: JSON.stringify({
+            model: "gpt-4o-mini",
+            messages: [{ role: "user", content: prompt }]
+          })
+        });
+
+        const data = await response.json();
+        if (data.error) {
+          outputDiv.innerHTML = "⚠️ خطأ: " + data.error.message;
+          return;
+        }
+
+        const result = data.choices[0].message.content;
+        outputDiv.innerHTML = `<b>💬 النتيجة:</b><br>${result}`;
+        localStorage.setItem("lastResult", result);
+
+      } catch (err) {
+        outputDiv.innerHTML = "⚠️ حدث خطأ أثناء الاتصال بالذكاء الاصطناعي.";
+        console.error(err);
+      }
+    }
+
+    // 🧠 تلخيص النص
+    function summarize() {
+      const text = textInput.value.trim();
+      if (!text) return alert("اكتب نصًا أولاً!");
+      askAI(`لخص النص التالي بطريقة مبسطة وواضحة:\n${text}`);
+    }
+
+    // 🗂️ فلاش كارد
+    function flashCards() {
+      const text = textInput.value.trim();
+      if (!text) return alert("اكتب نصًا أولاً!");
+      askAI(`استخرج أهم النقاط من النص التالي على شكل فلاش كارد (سؤال وجواب):\n${text}`);
+    }
+
+    // 🕸️ خطة ذهنية
+    function mindMap() {
+      const text = textInput.value.trim();
+      if (!text) return alert("اكتب نصًا أولاً!");
+      askAI(`أنشئ خطة ذهنية مختصرة للنص التالي توضح أهم الأفكار والعلاقات بينها:\n${text}`);
+    }
+  </script>
+</body>
+</html>
